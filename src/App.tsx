@@ -18,6 +18,13 @@ const IntentFields = lazy(() => import('@/pages/IntentFields'));
 const IntentsAdmin = lazy(() => import('@/pages/IntentsAdmin'));
 const AppMap = lazy(() => import('@/pages/AppMap'));
 // <custom:imports>
+const IntentJahresbeitraegeErzeugenPage = lazy(() => import('@/pages/intents/JahresbeitraegeErzeugenPage'));
+import { DashboardSkeleton } from '@/components/DashboardStates';
+const IntentZahlungVerbuchenPage = lazy(() => import('@/pages/intents/ZahlungVerbuchenPage'));
+const IntentBeitraegeMahnenPage = lazy(() => import('@/pages/intents/BeitraegeMahnenPage'));
+const IntentZuVeranstaltungAnmeldenPage = lazy(() => import('@/pages/intents/ZuVeranstaltungAnmeldenPage'));
+const IntentVeranstaltungAnlegenPage = lazy(() => import('@/pages/intents/VeranstaltungAnlegenPage'));
+const IntentHelferschichtenPlanenPage = lazy(() => import('@/pages/intents/HelferschichtenPlanenPage'));
 // </custom:imports>
 
 // Lazy: public pages live outside <Layout> and only load on /#/public/:slug —
@@ -95,6 +102,12 @@ export default function App() {
                 <Route path="verwaltung/oeffentliche-seiten" element={<PublicPagesAdmin />} />
                 <Route path="verwaltung/oeffentliche-seiten/:slug/felder" element={<PublicPageFields />} />
                 {/* <custom:routes> */}
+                <Route path="intents/jahresbeitraege-erzeugen" element={<Suspense fallback={<DashboardSkeleton />}><IntentJahresbeitraegeErzeugenPage /></Suspense>} />
+                <Route path="intents/zahlung-verbuchen" element={<Suspense fallback={<DashboardSkeleton />}><IntentZahlungVerbuchenPage /></Suspense>} />
+                <Route path="intents/beitraege-mahnen" element={<Suspense fallback={<DashboardSkeleton />}><IntentBeitraegeMahnenPage /></Suspense>} />
+                <Route path="intents/zu-veranstaltung-anmelden" element={<Suspense fallback={<DashboardSkeleton />}><IntentZuVeranstaltungAnmeldenPage /></Suspense>} />
+                <Route path="intents/veranstaltung-anlegen" element={<Suspense fallback={<DashboardSkeleton />}><IntentVeranstaltungAnlegenPage /></Suspense>} />
+                <Route path="intents/helferschichten-planen" element={<Suspense fallback={<DashboardSkeleton />}><IntentHelferschichtenPlanenPage /></Suspense>} />
                 {/* </custom:routes> */}
                 {/* An unknown hash (a bookmark from before a rebuild renamed the
                     flows, a mistyped link) must not be a blank page. */}

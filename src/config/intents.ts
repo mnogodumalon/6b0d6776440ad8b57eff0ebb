@@ -20,6 +20,7 @@
 import type { ComponentType } from 'react';
 
 // <custom:intent-imports>
+import { IconReceipt2, IconCashBanknote, IconBellRinging, IconTicket, IconCalendarPlus, IconUsersGroup } from '@tabler/icons-react';
 // </custom:intent-imports>
 
 export interface IntentLink {
@@ -42,6 +43,12 @@ export interface IntentLink {
 
 export const INTENTS: IntentLink[] = [
   // <custom:intents>
+  { path: '/intents/jahresbeitraege-erzeugen', label: { de: 'Jahresbeiträge erzeugen', en: 'Generate annual fees' }, icon: IconReceipt2, description: 'Der Kassenwart erzeugt für ein Jahr die Beiträge aller aktiven Mitglieder, je Mitglied genau einen.' },
+  { path: '/intents/zahlung-verbuchen', label: { de: 'Zahlung verbuchen', en: 'Record payment' }, icon: IconCashBanknote, description: 'Der Kassenwart wählt einen offenen oder gemahnten Beitrag und verbucht die Zahlung.' },
+  { path: '/intents/beitraege-mahnen', label: { de: 'Beiträge mahnen', en: 'Send reminders' }, icon: IconBellRinging, description: 'Der Kassenwart wählt überfällige offene Beiträge und setzt sie auf gemahnt.' },
+  { path: '/intents/zu-veranstaltung-anmelden', label: { de: 'Zu Veranstaltung anmelden', en: 'Register for event' }, icon: IconTicket, description: 'Ein Mitglied meldet sich zu einer offenen Veranstaltung an; ist sie voll, kommt die Anmeldung auf die Warteliste.' },
+  { path: '/intents/veranstaltung-anlegen', label: { de: 'Veranstaltung anlegen', en: 'Create event' }, icon: IconCalendarPlus, description: 'Der Vorstand legt eine Veranstaltung an, vereinsweit oder für eine Abteilung, und öffnet sie für Anmeldungen.' },
+  { path: '/intents/helferschichten-planen', label: { de: 'Helferschichten planen', en: 'Plan helper shifts' }, icon: IconUsersGroup, description: 'Der Abteilungsleiter plant für eine Veranstaltung mehrere Helferschichten und trägt Helfer ein.' },
   // </custom:intents>
 ];
 
@@ -52,7 +59,7 @@ export const INTENTS: IntentLink[] = [
  * purpose — a scaffold update resets it to false (self-healing if Phase 2
  * never ran).
  */
-export const INTENTS_PENDING = true;
+export const INTENTS_PENDING = false;
 
 /**
  * When the Phase-1 bundle was deployed (ISO, set by the service together with
