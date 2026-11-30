@@ -1,0 +1,37 @@
+{
+  "pages": {
+    "en": {
+      "Alle Beiträge sind beglichen.": "All fees have been paid.",
+      "Alle Schichten sind besetzt.": "All shifts are filled.",
+      "Alles im grünen Bereich im Verein.": "Everything is on track in the club.",
+      "Als Nächstes steht „{0}“ am {1} an.": "Next up is \"{0}\" on {1}.",
+      "Auf der Warteliste": "On the waitlist",
+      "Beiträge ansehen": "View fees",
+      "Fehlende Helfer": "Missing volunteers",
+      "Für „{0}“ fehlen noch Helfer.": "Volunteers are still needed for \"{0}\".",
+      "Helferschicht": "Volunteer shift",
+      "Helferschichten planen": "Plan volunteer shifts",
+      "Jahresbeiträge erzeugen": "Generate annual fees",
+      "Mahnen": "Send reminder",
+      "Niemand wartet — nächste Veranstaltung: {0}": "No one is waiting — next event: {0}",
+      "Niemand wartet.": "No one is waiting.",
+      "Offene Beiträge": "Outstanding fees",
+      "Schichten mit fehlenden Helfern": "Shifts with missing volunteers",
+      "Schichten planen": "Plan shifts",
+      "Veranstaltung": "Event",
+      "Veranstaltung anlegen": "Create event",
+      "Warteliste": "Waitlist",
+      "Zahlung": "Payment",
+      "Zahlung verbuchen": "Record payment",
+      "Zu Veranstaltung anmelden": "Register for event",
+      "fällig": "due",
+      "{0} fehlen": "{0} needed",
+      "{0} haben noch offene Beiträge über der Frist.": "{0} still have outstanding fees past the deadline.",
+      "{0} von {1} Helfern": "{0} of {1} volunteers",
+      "{0} von {1} Plätzen": "{0} of {1} spots",
+      "— {0} Beitrag überfällig seit {1}.": "— {0} fee overdue since {1}.",
+      "— {0} überfällig, ältester seit {1}.": "— {0} overdue, oldest since {1}."
+    }
+  },
+  "v": 1
+}

@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "language": "de",
+  "understanding": {
+    "summary": "Die Anwendung verwaltet den TSV Hallstadt mit rund 400 Mitgliedern in fünf Abteilungen: Mitglieder, Jahresbeiträge, Veranstaltungen mit Anmeldungen und Warteliste sowie Helferschichten. Der Kassenwart erzeugt die Jahresbeiträge für alle Mitglieder (ein Beitrag pro Mitglied und Jahr), verbucht Zahlungen und mahnt. Mitglieder melden sich zu Veranstaltungen an, einmal pro Veranstaltung. Ist die Veranstaltung voll, landet die Anmeldung auf der Warteliste. Abteilungsleiter planen Helferschichten mit mehreren Helfern je Schicht. Alle Beziehungen werden nur in einer Richtung gespeichert, außer der Helferliste an der Schicht.",
+    "outside_users": [],
+    "roles": [
+      "Vorstand",
+      "Kassenwart",
+      "Abteilungsleiter",
+      "Mitglied"
+    ],
+    "main_tasks": [
+      "Jahresbeiträge für alle Mitglieder erzeugen",
+      "Zahlungen verbuchen",
+      "Offene Beiträge mahnen",
+      "Zu einer Veranstaltung anmelden (mit Warteliste)",
+      "Veranstaltung anlegen und öffnen",
+      "Helferschichten planen und Helfer eintragen",
+      "Mitglieder und Abteilungen pflegen"
+    ],
+    "platform_roles": [
+      {
+        "persona": "Vorstand",
+        "role": "administrator",
+        "apps": [
+          "abteilungen",
+          "mitglieder",
+          "beitraege",
+          "veranstaltungen",
+          "anmeldungen",
+          "helferschichten"
+        ]
+      },
+      {
+        "persona": "Kassenwart",
+        "role": "datenverarbeitung",
+        "apps": [
+          "beitraege",
+          "mitglieder"
+        ]
+      },
+      {
+        "persona": "Abteilungsleiter",
+        "role": "datenverarbeitung",
+        "apps": [
+          "mitglieder",
+          "helferschichten",
+          "veranstaltungen",
+          "abteilungen"
+        ]
+      },
+      {
+        "persona": "Mitglied",
+        "role": "standard",
+        "apps": [
+          "beitraege",
+          "anmeldungen",
+          "veranstaltungen",
+          "helferschichten",
+          "mitglieder",
+          "abteilungen"
+        ]
+      }
+    ],
+    "wish_kind": "plain",
+    "wish_signals": []
+  },
+  "flows": [
+    {
+      "slug": "jahresbeitraege-erzeugen",
+      "label": {
+        "de": "Jahresbeiträge erzeugen",
+        "en": "Generate annual fees"
+      },
+      "description": "Der Kassenwart erzeugt für ein Jahr die Beiträge aller aktiven Mitglieder, je Mitglied genau einen.",
+      "priority": "must",
+      "writes": [
+        {
+          "entity": "beitraege",
+          "op": "create",
+          "when": "always",
+          "fields": {
+            "mitglied": "picked",
+            "jahr": "user",
+            "faellig_am": "user",
+            "betrag": "derived:computed:Jahresbeitrag Erwachsene oder Kinder der Abteilung des Mitglieds je nach Beitragsklasse, bei Ehrenmitglied 0",
+            "status": "fixed:offen"
+          },
+          "multiple": true,
+          "needs": {},
+          "defaults": []
+        }
+      ],
+      "required": [],
+      "brief": "# Flow `jahresbeitraege-erzeugen` — Jahresbeiträge erzeugen\nDer Kassenwart erzeugt für ein Jahr die Beiträge aller aktiven Mitglieder, je Mitglied genau einen.\n\n## Your hook — import it, never rebuild what it owns\n`import { useJahresbeitraegeErzeugenFlow } from '@/lib/journey/flows/JahresbeitraegeErzeugen';` — generated from the Schreibliste below. It OWNS the form(s), one record search per picked field (columns and filter from the plan) and the submit plan with every fixed and derived value. You compose: `flow.forms.<entity>` for <Bound>/<Field>, `{...flow.picks.<field>.select} {...flow.pick('<field>')}` (or `flow.pickMany` for a multi pick) for <EntitySelectStep>, `flow.validateStep(n)` in StepNav.onNext, `flow.submit` + `flow.formList` for SummaryStep/SuccessStep, `flow.reset()`; what the hook does not own reads through its door `flow.port` — availability `useOccupancy(flow.port, '<entity>', { resource })`, a count `useRecordCount(flow.port, …)` — never import servicePort next to the hook. Options: `steps` (field → step), `items` (how a hit reads, per pick: mitglied), `initial`, `messages`, and `compute` — REQUIRED, the plan leaves these rules to you: betrag. The hook's docblock in .lane-context.md shows the exact call. Never import servicePort, useStepForm, useJourneySubmit, useRecordSearch or useDashboardData in this page — check-intents refuses a page that uses the hook and any of them.\n\n## Steps (in this order)\n1. Jahr und Fälligkeitsdatum festlegen\n2. Mitglieder ohne Beitrag für dieses Jahr werden angezeigt\n3. Beiträge für alle diese Mitglieder anlegen\n\n## Schreibliste — the ONLY writes this flow makes (the gate compares your plan steps with this list)\n- creates `beitraege` — SEVERAL per run: `flow.lists.beitraege` holds the entries (add/remove/edit), render the editor's fields inside `<ListEntries list={flow.lists.beitraege}>` on their own step; the plan creates one record per entry:\n    - `mitglied`: from the record the user picks in this flow\n    - `jahr`: the user enters it (bind it through the layer: form.field/…)\n    - `faellig_am`: the user enters it (bind it through the layer: form.field/…)\n    - `betrag`: derived (computed)\n    - `status`: fixed value `offen` — set it in the plan step's values, never ask\n\n## Reads\n- `mitglieder` columns mitgliedsnummer, vorname, nachname, beitragsklasse, abteilung\n\n## Checks BEFORE the write (block the submit with the message when they fail)\n- unique (field=`beitraege.mitglied`, with=`beitraege.jahr`) — message: „Für dieses Mitglied gibt es in diesem Jahr schon einen Beitrag.“\n\n## Success page\n- shows: `beitraege.jahr`, `beitraege.betrag`, `beitraege.faellig_am`\n- next flows to offer: `zahlung-verbuchen`\n\n## Never write these — another flow or a tool owns them\n- `beitraege.bezahlt_am` (owner: intent `zahlung-verbuchen`)\n- `beitraege.zahlungsart` (owner: intent `zahlung-verbuchen`)\n- `anmeldungen.veranstaltung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.mitglied` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.angemeldet_am` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.anzahl_personen` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.bemerkung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.status` (owner: intent `zu-veranstaltung-anmelden`)\n- `veranstaltungen.titel` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.beschreibung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.datum` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.uhrzeit` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.ort` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.abteilung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.max_teilnehmer` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.anmeldeschluss` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.kostenbeitrag` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.status` (owner: intent `veranstaltung-anlegen`)\n- `helferschichten.veranstaltung` (owner: intent `helferschichten-planen`)\n- `helferschichten.bezeichnung` (owner: intent `helferschichten-planen`)\n- `helferschichten.beginn` (owner: intent `helferschichten-planen`)\n- `helferschichten.ende` (owner: intent `helferschichten-planen`)\n- `helferschichten.benoetigte_helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.bemerkung` (owner: intent `helferschichten-planen`)\n- `mitglieder.mitgliedsnummer` (owner: tool `mitgliedsnummer-vergeben`)\n- `mitglieder.status` (owner: tool `austritte-verbuchen`)\n"
+    },
+    {
+      "slug": "zahlung-verbuchen",
+      "label": {
+        "de": "Zahlung verbuchen",
+        "en": "Record payment"
+      },
+      "description": "Der Kassenwart wählt einen offenen oder gemahnten Beitrag und verbucht die Zahlung.",
+      "priority": "must",
+      "writes": [
+        {
+          "entity": "beitraege",
+          "op": "update",
+          "when": "always",
+          "fields": {
+            "status": "fixed:bezahlt",
+            "bezahlt_am": "user",
+            "zahlungsart": "user"
+          },
+          "multiple": false,
+          "needs": {},
+          "defaults": []
+        }
+      ],
+      "required": [],
+      "brief": "# Flow `zahlung-verbuchen` — Zahlung verbuchen\nDer Kassenwart wählt einen offenen oder gemahnten Beitrag und verbucht die Zahlung.\n\n## Your hook — import it, never rebuild what it owns\n`import { useZahlungVerbuchenFlow } from '@/lib/journey/flows/ZahlungVerbuchen';` — generated from the Schreibliste below. It OWNS the form(s), one record search per picked field (columns and filter from the plan) and the submit plan with every fixed and derived value. You compose: `flow.forms.<entity>` for <Bound>/<Field>, `{...flow.picks.<field>.select} {...flow.pick('<field>')}` (or `flow.pickMany` for a multi pick) for <EntitySelectStep>, `flow.validateStep(n)` in StepNav.onNext, `flow.submit` + `flow.formList` for SummaryStep/SuccessStep, `flow.reset()`; what the hook does not own reads through its door `flow.port` — availability `useOccupancy(flow.port, '<entity>', { resource })`, a count `useRecordCount(flow.port, …)` — never import servicePort next to the hook. Options: `steps` (field → step), `items` (how a hit reads, per pick), `initial`, `messages`. The hook's docblock in .lane-context.md shows the exact call. This flow CHANGES a record of `beitraege`: `{...flow.picks.beitraege.select} {...flow.pick('beitraege')}` picks it, the hook prefills the form with its current values and updates THAT record — never a create step, never a list from useDashboardData. Never import servicePort, useStepForm, useJourneySubmit, useRecordSearch or useDashboardData in this page — check-intents refuses a page that uses the hook and any of them.\n\n## Steps (in this order)\n1. Offenen oder gemahnten Beitrag wählen\n2. Zahlungsart und Zahldatum angeben\n3. Beitrag als bezahlt speichern\n\n## Schreibliste — the ONLY writes this flow makes (the gate compares your plan steps with this list)\n- updates `beitraege`:\n    - `status`: fixed value `bezahlt` — set it in the plan step's values, never ask\n    - `bezahlt_am`: the user enters it (bind it through the layer: form.field/…)\n    - `zahlungsart`: the user enters it (bind it through the layer: form.field/…)\n\n## Reads\n- `beitraege` columns mitglied, jahr, betrag, faellig_am, status\n\n## Success page\n- the success page offers the way back — `undo={flow.undo}` on <SuccessStep>: „Zahlung zurücknehmen“ sets status=offen\n- shows: `beitraege.status`, `beitraege.bezahlt_am`\n- next flows to offer: `beitraege-mahnen`\n\n## Never write these — another flow or a tool owns them\n- `beitraege.mitglied` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.jahr` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.faellig_am` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.betrag` (owner: intent `jahresbeitraege-erzeugen`)\n- `anmeldungen.veranstaltung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.mitglied` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.angemeldet_am` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.anzahl_personen` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.bemerkung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.status` (owner: intent `zu-veranstaltung-anmelden`)\n- `veranstaltungen.titel` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.beschreibung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.datum` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.uhrzeit` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.ort` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.abteilung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.max_teilnehmer` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.anmeldeschluss` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.kostenbeitrag` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.status` (owner: intent `veranstaltung-anlegen`)\n- `helferschichten.veranstaltung` (owner: intent `helferschichten-planen`)\n- `helferschichten.bezeichnung` (owner: intent `helferschichten-planen`)\n- `helferschichten.beginn` (owner: intent `helferschichten-planen`)\n- `helferschichten.ende` (owner: intent `helferschichten-planen`)\n- `helferschichten.benoetigte_helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.bemerkung` (owner: intent `helferschichten-planen`)\n- `mitglieder.mitgliedsnummer` (owner: tool `mitgliedsnummer-vergeben`)\n- `mitglieder.status` (owner: tool `austritte-verbuchen`)\n"
+    },
+    {
+      "slug": "beitraege-mahnen",
+      "label": {
+        "de": "Beiträge mahnen",
+        "en": "Send reminders"
+      },
+      "description": "Der Kassenwart wählt überfällige offene Beiträge und setzt sie auf gemahnt.",
+      "priority": "must",
+      "writes": [
+        {
+          "entity": "beitraege",
+          "op": "update",
+          "when": "always",
+          "fields": {
+            "status": "fixed:gemahnt"
+          },
+          "multiple": true,
+          "needs": {},
+          "defaults": []
+        }
+      ],
+      "required": [],
+      "brief": "# Flow `beitraege-mahnen` — Beiträge mahnen\nDer Kassenwart wählt überfällige offene Beiträge und setzt sie auf gemahnt.\n\n## Your hook — import it, never rebuild what it owns\n`import { useBeitraegeMahnenFlow } from '@/lib/journey/flows/BeitraegeMahnen';` — generated from the Schreibliste below. It OWNS the form(s), one record search per picked field (columns and filter from the plan) and the submit plan with every fixed and derived value. You compose: `flow.forms.<entity>` for <Bound>/<Field>, `{...flow.picks.<field>.select} {...flow.pick('<field>')}` (or `flow.pickMany` for a multi pick) for <EntitySelectStep>, `flow.validateStep(n)` in StepNav.onNext, `flow.submit` + `flow.formList` for SummaryStep/SuccessStep, `flow.reset()`; what the hook does not own reads through its door `flow.port` — availability `useOccupancy(flow.port, '<entity>', { resource })`, a count `useRecordCount(flow.port, …)` — never import servicePort next to the hook. Options: `steps` (field → step), `items` (how a hit reads, per pick), `initial`, `messages`. The hook's docblock in .lane-context.md shows the exact call. This flow CHANGES a record of `beitraege`: `{...flow.picks.beitraege.select} {...flow.pick('beitraege')}` picks it, the hook prefills the form with its current values and updates THAT record — never a create step, never a list from useDashboardData. Never import servicePort, useStepForm, useJourneySubmit, useRecordSearch or useDashboardData in this page — check-intents refuses a page that uses the hook and any of them.\n\n## Steps (in this order)\n1. Überfällige offene Beiträge werden angezeigt\n2. Beiträge auswählen, die gemahnt werden\n3. Status auf gemahnt setzen\n\n## Schreibliste — the ONLY writes this flow makes (the gate compares your plan steps with this list)\n- updates `beitraege`:\n    - `status`: fixed value `gemahnt` — set it in the plan step's values, never ask\n\n## Reads\n- `beitraege` columns mitglied, jahr, betrag, faellig_am, status\n\n## Success page\n- the success page offers the way back — `undo={flow.undo}` on <SuccessStep>: „Mahnung zurücknehmen“ sets status=offen\n- shows: `beitraege.status`\n- next flows to offer: `zahlung-verbuchen`\n\n## Never write these — another flow or a tool owns them\n- `beitraege.mitglied` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.jahr` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.faellig_am` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.betrag` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.bezahlt_am` (owner: intent `zahlung-verbuchen`)\n- `beitraege.zahlungsart` (owner: intent `zahlung-verbuchen`)\n- `anmeldungen.veranstaltung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.mitglied` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.angemeldet_am` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.anzahl_personen` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.bemerkung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.status` (owner: intent `zu-veranstaltung-anmelden`)\n- `veranstaltungen.titel` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.beschreibung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.datum` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.uhrzeit` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.ort` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.abteilung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.max_teilnehmer` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.anmeldeschluss` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.kostenbeitrag` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.status` (owner: intent `veranstaltung-anlegen`)\n- `helferschichten.veranstaltung` (owner: intent `helferschichten-planen`)\n- `helferschichten.bezeichnung` (owner: intent `helferschichten-planen`)\n- `helferschichten.beginn` (owner: intent `helferschichten-planen`)\n- `helferschichten.ende` (owner: intent `helferschichten-planen`)\n- `helferschichten.benoetigte_helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.bemerkung` (owner: intent `helferschichten-planen`)\n- `mitglieder.mitgliedsnummer` (owner: tool `mitgliedsnummer-vergeben`)\n- `mitglieder.status` (owner: tool `austritte-verbuchen`)\n"
+    },
+    {
+      "slug": "zu-veranstaltung-anmelden",
+      "label": {
+        "de": "Zu Veranstaltung anmelden",
+        "en": "Register for event"
+      },
+      "description": "Ein Mitglied meldet sich zu einer offenen Veranstaltung an; ist sie voll, kommt die Anmeldung auf die Warteliste.",
+      "priority": "must",
+      "writes": [
+        {
+          "entity": "anmeldungen",
+          "op": "create",
+          "when": "always",
+          "fields": {
+            "veranstaltung": "picked",
+            "mitglied": "picked",
+            "angemeldet_am": "derived:today",
+            "anzahl_personen": "user",
+            "bemerkung": "user",
+            "status": "derived:computed:Warteliste, wenn die angemeldeten Personen plus diese Anmeldung die maximale Teilnehmerzahl übersteigen, sonst angemeldet"
+          },
+          "multiple": false,
+          "needs": {},
+          "defaults": []
+        }
+      ],
+      "required": [],
+      "brief": "# Flow `zu-veranstaltung-anmelden` — Zu Veranstaltung anmelden\nEin Mitglied meldet sich zu einer offenen Veranstaltung an; ist sie voll, kommt die Anmeldung auf die Warteliste.\n\n## Your hook — import it, never rebuild what it owns\n`import { useZuVeranstaltungAnmeldenFlow } from '@/lib/journey/flows/ZuVeranstaltungAnmelden';` — generated from the Schreibliste below. It OWNS the form(s), one record search per picked field (columns and filter from the plan) and the submit plan with every fixed and derived value. You compose: `flow.forms.<entity>` for <Bound>/<Field>, `{...flow.picks.<field>.select} {...flow.pick('<field>')}` (or `flow.pickMany` for a multi pick) for <EntitySelectStep>, `flow.validateStep(n)` in StepNav.onNext, `flow.submit` + `flow.formList` for SummaryStep/SuccessStep, `flow.reset()`; what the hook does not own reads through its door `flow.port` — availability `useOccupancy(flow.port, '<entity>', { resource })`, a count `useRecordCount(flow.port, …)` — never import servicePort next to the hook. Options: `steps` (field → step), `items` (how a hit reads, per pick: veranstaltung, mitglied), `initial`, `messages`, and `compute` — REQUIRED, the plan leaves these rules to you: status. The hook's docblock in .lane-context.md shows the exact call. Never import servicePort, useStepForm, useJourneySubmit, useRecordSearch or useDashboardData in this page — check-intents refuses a page that uses the hook and any of them.\n\n## Steps (in this order)\n1. Veranstaltung mit offener Anmeldung wählen\n2. Mitglied wählen\n3. Anzahl Personen und Bemerkung angeben\n4. Anmeldung speichern; bei voller Veranstaltung Warteliste\n\n## Schreibliste — the ONLY writes this flow makes (the gate compares your plan steps with this list)\n- creates `anmeldungen`:\n    - `veranstaltung`: from the record the user picks in this flow\n    - `mitglied`: from the record the user picks in this flow\n    - `angemeldet_am`: derived: today() — set it in the plan step, never ask\n    - `anzahl_personen`: the user enters it (bind it through the layer: form.field/…)\n    - `bemerkung`: the user enters it (bind it through the layer: form.field/…)\n    - `status`: derived (computed)\n\n## Reads\n- `veranstaltungen` columns titel, datum, uhrzeit, ort, max_teilnehmer, anmeldeschluss, kostenbeitrag\n\n## Checks BEFORE the write (block the submit with the message when they fail)\n- unique (field=`anmeldungen.mitglied`, with=`anmeldungen.veranstaltung`) — message: „Dieses Mitglied ist zu dieser Veranstaltung schon angemeldet.“\n\n## Narrow these picks (the plan has no filter for them — J-3)\n- `mitglied` picks `mitglieder`, but the plan calls 'status' its status field: pass `where: { mitglied: r => … }` to the hook so the step offers only the records that belong here (the open ones, the ones of the picked parent) — never every record of every state\n\n## Success page\n- shows: `anmeldungen.status`, `anmeldungen.veranstaltung`\n\n## Never write these — another flow or a tool owns them\n- `beitraege.mitglied` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.jahr` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.faellig_am` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.betrag` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.status` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.bezahlt_am` (owner: intent `zahlung-verbuchen`)\n- `beitraege.zahlungsart` (owner: intent `zahlung-verbuchen`)\n- `veranstaltungen.titel` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.beschreibung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.datum` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.uhrzeit` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.ort` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.abteilung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.max_teilnehmer` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.anmeldeschluss` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.kostenbeitrag` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.status` (owner: intent `veranstaltung-anlegen`)\n- `helferschichten.veranstaltung` (owner: intent `helferschichten-planen`)\n- `helferschichten.bezeichnung` (owner: intent `helferschichten-planen`)\n- `helferschichten.beginn` (owner: intent `helferschichten-planen`)\n- `helferschichten.ende` (owner: intent `helferschichten-planen`)\n- `helferschichten.benoetigte_helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.bemerkung` (owner: intent `helferschichten-planen`)\n- `mitglieder.mitgliedsnummer` (owner: tool `mitgliedsnummer-vergeben`)\n- `mitglieder.status` (owner: tool `austritte-verbuchen`)\n"
+    },
+    {
+      "slug": "veranstaltung-anlegen",
+      "label": {
+        "de": "Veranstaltung anlegen",
+        "en": "Create event"
+      },
+      "description": "Der Vorstand legt eine Veranstaltung an, vereinsweit oder für eine Abteilung, und öffnet sie für Anmeldungen.",
+      "priority": "must",
+      "writes": [
+        {
+          "entity": "veranstaltungen",
+          "op": "create",
+          "when": "always",
+          "fields": {
+            "titel": "user",
+            "beschreibung": "user",
+            "datum": "user",
+            "uhrzeit": "user",
+            "ort": "user",
+            "abteilung": "picked",
+            "max_teilnehmer": "user",
+            "anmeldeschluss": "user",
+            "kostenbeitrag": "user",
+            "status": "user"
+          },
+          "multiple": false,
+          "needs": {},
+          "defaults": []
+        }
+      ],
+      "required": [],
+      "brief": "# Flow `veranstaltung-anlegen` — Veranstaltung anlegen\nDer Vorstand legt eine Veranstaltung an, vereinsweit oder für eine Abteilung, und öffnet sie für Anmeldungen.\n\n## Your hook — import it, never rebuild what it owns\n`import { useVeranstaltungAnlegenFlow } from '@/lib/journey/flows/VeranstaltungAnlegen';` — generated from the Schreibliste below. It OWNS the form(s), one record search per picked field (columns and filter from the plan) and the submit plan with every fixed and derived value. You compose: `flow.forms.<entity>` for <Bound>/<Field>, `{...flow.picks.<field>.select} {...flow.pick('<field>')}` (or `flow.pickMany` for a multi pick) for <EntitySelectStep>, `flow.validateStep(n)` in StepNav.onNext, `flow.submit` + `flow.formList` for SummaryStep/SuccessStep, `flow.reset()`; what the hook does not own reads through its door `flow.port` — availability `useOccupancy(flow.port, '<entity>', { resource })`, a count `useRecordCount(flow.port, …)` — never import servicePort next to the hook. Options: `steps` (field → step), `items` (how a hit reads, per pick: abteilung), `initial`, `messages`. The hook's docblock in .lane-context.md shows the exact call. Never import servicePort, useStepForm, useJourneySubmit, useRecordSearch or useDashboardData in this page — check-intents refuses a page that uses the hook and any of them.\n\n## Steps (in this order)\n1. Titel, Beschreibung, Datum, Uhrzeit und Ort erfassen\n2. Optional Abteilung, maximale Teilnehmer, Anmeldeschluss und Kostenbeitrag\n3. Status festlegen\n\n## Schreibliste — the ONLY writes this flow makes (the gate compares your plan steps with this list)\n- creates `veranstaltungen`:\n    - `titel`: the user enters it (bind it through the layer: form.field/…)\n    - `beschreibung`: the user enters it (bind it through the layer: form.field/…)\n    - `datum`: the user enters it (bind it through the layer: form.field/…)\n    - `uhrzeit`: the user enters it (bind it through the layer: form.field/…)\n    - `ort`: the user enters it (bind it through the layer: form.field/…)\n    - `abteilung`: from the record the user picks in this flow\n    - `max_teilnehmer`: the user enters it (bind it through the layer: form.field/…)\n    - `anmeldeschluss`: the user enters it (bind it through the layer: form.field/…)\n    - `kostenbeitrag`: the user enters it (bind it through the layer: form.field/…)\n    - `status`: the user enters it (bind it through the layer: form.field/…)\n\n## Reads\n- `abteilungen` columns name\n\n## Success page\n- the review ends with ONE button per way to finish — spread `variants={flow.actions}` onto <SummaryStep>, never write your own confirm buttons: „Als geplant anlegen“ sets status=geplant; „Anlegen und für Anmeldung öffnen“ sets status=offen_fuer_anmeldung\n- shows: `veranstaltungen.titel`, `veranstaltungen.status`\n- next flows to offer: `helferschichten-planen`\n\n## Never write these — another flow or a tool owns them\n- `beitraege.mitglied` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.jahr` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.faellig_am` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.betrag` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.status` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.bezahlt_am` (owner: intent `zahlung-verbuchen`)\n- `beitraege.zahlungsart` (owner: intent `zahlung-verbuchen`)\n- `anmeldungen.veranstaltung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.mitglied` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.angemeldet_am` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.anzahl_personen` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.bemerkung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.status` (owner: intent `zu-veranstaltung-anmelden`)\n- `helferschichten.veranstaltung` (owner: intent `helferschichten-planen`)\n- `helferschichten.bezeichnung` (owner: intent `helferschichten-planen`)\n- `helferschichten.beginn` (owner: intent `helferschichten-planen`)\n- `helferschichten.ende` (owner: intent `helferschichten-planen`)\n- `helferschichten.benoetigte_helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.helfer` (owner: intent `helferschichten-planen`)\n- `helferschichten.bemerkung` (owner: intent `helferschichten-planen`)\n- `mitglieder.mitgliedsnummer` (owner: tool `mitgliedsnummer-vergeben`)\n- `mitglieder.status` (owner: tool `austritte-verbuchen`)\n"
+    },
+    {
+      "slug": "helferschichten-planen",
+      "label": {
+        "de": "Helferschichten planen",
+        "en": "Plan helper shifts"
+      },
+      "description": "Der Abteilungsleiter plant für eine Veranstaltung mehrere Helferschichten und trägt Helfer ein.",
+      "priority": "must",
+      "writes": [
+        {
+          "entity": "helferschichten",
+          "op": "create",
+          "when": "always",
+          "fields": {
+            "veranstaltung": "picked",
+            "bezeichnung": "user",
+            "beginn": "user",
+            "ende": "user",
+            "benoetigte_helfer": "user",
+            "helfer": "picked",
+            "bemerkung": "user"
+          },
+          "multiple": true,
+          "needs": {},
+          "defaults": []
+        }
+      ],
+      "required": [],
+      "brief": "# Flow `helferschichten-planen` — Helferschichten planen\nDer Abteilungsleiter plant für eine Veranstaltung mehrere Helferschichten und trägt Helfer ein.\n\n## Your hook — import it, never rebuild what it owns\n`import { useHelferschichtenPlanenFlow } from '@/lib/journey/flows/HelferschichtenPlanen';` — generated from the Schreibliste below. It OWNS the form(s), one record search per picked field (columns and filter from the plan) and the submit plan with every fixed and derived value. You compose: `flow.forms.<entity>` for <Bound>/<Field>, `{...flow.picks.<field>.select} {...flow.pick('<field>')}` (or `flow.pickMany` for a multi pick) for <EntitySelectStep>, `flow.validateStep(n)` in StepNav.onNext, `flow.submit` + `flow.formList` for SummaryStep/SuccessStep, `flow.reset()`; what the hook does not own reads through its door `flow.port` — availability `useOccupancy(flow.port, '<entity>', { resource })`, a count `useRecordCount(flow.port, …)` — never import servicePort next to the hook. Options: `steps` (field → step), `items` (how a hit reads, per pick: veranstaltung, helfer), `initial`, `messages`. The hook's docblock in .lane-context.md shows the exact call. Never import servicePort, useStepForm, useJourneySubmit, useRecordSearch or useDashboardData in this page — check-intents refuses a page that uses the hook and any of them.\n\n## Steps (in this order)\n1. Veranstaltung wählen\n2. Mehrere Schichten mit Bezeichnung, Beginn, Ende und benötigten Helfern erfassen\n3. Helfer eintragen\n\n## Schreibliste — the ONLY writes this flow makes (the gate compares your plan steps with this list)\n- creates `helferschichten` — SEVERAL per run: `flow.lists.helferschichten` holds the entries (add/remove/edit), render the editor's fields inside `<ListEntries list={flow.lists.helferschichten}>` on their own step; the plan creates one record per entry:\n    - `veranstaltung`: from the record the user picks in this flow\n    - `bezeichnung`: the user enters it (bind it through the layer: form.field/…)\n    - `beginn`: the user enters it (bind it through the layer: form.field/…)\n    - `ende`: the user enters it (bind it through the layer: form.field/…)\n    - `benoetigte_helfer`: the user enters it (bind it through the layer: form.field/…)\n    - `helfer`: from the record the user picks in this flow\n    - `bemerkung`: the user enters it (bind it through the layer: form.field/…)\n\n## Reads\n- `veranstaltungen` columns titel, datum, ort\n- `mitglieder` columns vorname, nachname, abteilung\n\n## Success page\n- shows: `helferschichten.bezeichnung`, `helferschichten.benoetigte_helfer`\n\n## Never write these — another flow or a tool owns them\n- `beitraege.mitglied` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.jahr` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.faellig_am` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.betrag` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.status` (owner: intent `jahresbeitraege-erzeugen`)\n- `beitraege.bezahlt_am` (owner: intent `zahlung-verbuchen`)\n- `beitraege.zahlungsart` (owner: intent `zahlung-verbuchen`)\n- `anmeldungen.veranstaltung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.mitglied` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.angemeldet_am` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.anzahl_personen` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.bemerkung` (owner: intent `zu-veranstaltung-anmelden`)\n- `anmeldungen.status` (owner: intent `zu-veranstaltung-anmelden`)\n- `veranstaltungen.titel` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.beschreibung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.datum` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.uhrzeit` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.ort` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.abteilung` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.max_teilnehmer` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.anmeldeschluss` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.kostenbeitrag` (owner: intent `veranstaltung-anlegen`)\n- `veranstaltungen.status` (owner: intent `veranstaltung-anlegen`)\n- `mitglieder.mitgliedsnummer` (owner: tool `mitgliedsnummer-vergeben`)\n- `mitglieder.status` (owner: tool `austritte-verbuchen`)\n"
+    }
+  ],
+  "public_pages": [],
+  "tools": [
+    {
+      "id": "mitgliedsnummer-vergeben",
+      "purpose": "Vergibt bei jedem neuen Mitglied die nächste freie Mitgliedsnummer: höchste vergebene Nummer plus 1 über alle Mitglieder."
+    },
+    {
+      "id": "veranstaltung-ausgebucht-setzen",
+      "purpose": "Läuft bei jeder neuen Anmeldung. Setzt die Veranstaltung auf Ausgebucht, sobald die angemeldeten Personen die maximale Teilnehmerzahl erreichen."
+    },
+    {
+      "id": "warteliste-nachruecken",
+      "purpose": "Läuft bei jeder Änderung einer Anmeldung und prüft im Code, ob sie auf Abgemeldet steht. Dann rückt die älteste Wartelisten-Anmeldung nach, wenn ihre Personenzahl passt, und die Veranstaltung wird wieder geöffnet, wenn Plätze frei sind."
+    },
+    {
+      "id": "veranstaltungen-abschliessen",
+      "purpose": "Setzt täglich Veranstaltungen, deren Datum vorbei ist und die weder abgesagt noch durchgeführt sind, auf Durchgeführt. Angemeldete Anmeldungen dazu werden zu Teilgenommen."
+    },
+    {
+      "id": "austritte-verbuchen",
+      "purpose": "Setzt Mitglieder, deren Austrittsdatum erreicht ist, auf Ausgetreten."
+    },
+    {
+      "id": "ueberfaellige-beitraege-melden",
+      "purpose": "Schickt dem Kassenwart (Inhaber des API-Schlüssels) einmal pro Woche eine Sammelmail über alle überfälligen offenen Beiträge. Es wird kein Datensatz geschrieben."
+    }
+  ],
+  "covered_by_platform": [
+    {
+      "wish": "Zugriff je Rolle (Vorstand, Kassenwart, Abteilungsleiter, Mitglieder sehen nur Eigenes)",
+      "feature": "user_roles"
+    },
+    {
+      "wish": "Mitglieder, Abteilungen und Veranstaltungen pflegen",
+      "feature": "record_form"
+    },
+    {
+      "wish": "Mitgliederlisten je Abteilung ansehen und durchsuchen",
+      "feature": "search_filter"
+    },
+    {
+      "wish": "Beiträge je Status auswerten",
+      "feature": "distribution_view"
+    }
+  ],
+  "ownership": {
+    "beitraege": {
+      "mitglied": "intent:jahresbeitraege-erzeugen",
+      "jahr": "intent:jahresbeitraege-erzeugen",
+      "faellig_am": "intent:jahresbeitraege-erzeugen",
+      "betrag": "intent:jahresbeitraege-erzeugen",
+      "status": "intent:beitraege-mahnen",
+      "bezahlt_am": "intent:zahlung-verbuchen",
+      "zahlungsart": "intent:zahlung-verbuchen"
+    },
+    "anmeldungen": {
+      "veranstaltung": "intent:zu-veranstaltung-anmelden",
+      "mitglied": "intent:zu-veranstaltung-anmelden",
+      "angemeldet_am": "intent:zu-veranstaltung-anmelden",
+      "anzahl_personen": "intent:zu-veranstaltung-anmelden",
+      "bemerkung": "intent:zu-veranstaltung-anmelden",
+      "status": "tool:veranstaltungen-abschliessen"
+    },
+    "veranstaltungen": {
+      "titel": "intent:veranstaltung-anlegen",
+      "beschreibung": "intent:veranstaltung-anlegen",
+      "datum": "intent:veranstaltung-anlegen",
+      "uhrzeit": "intent:veranstaltung-anlegen",
+      "ort": "intent:veranstaltung-anlegen",
+      "abteilung": "intent:veranstaltung-anlegen",
+      "max_teilnehmer": "intent:veranstaltung-anlegen",
+      "anmeldeschluss": "intent:veranstaltung-anlegen",
+      "kostenbeitrag": "intent:veranstaltung-anlegen",
+      "status": "tool:veranstaltungen-abschliessen"
+    },
+    "helferschichten": {
+      "veranstaltung": "intent:helferschichten-planen",
+      "bezeichnung": "intent:helferschichten-planen",
+      "beginn": "intent:helferschichten-planen",
+      "ende": "intent:helferschichten-planen",
+      "benoetigte_helfer": "intent:helferschichten-planen",
+      "helfer": "intent:helferschichten-planen",
+      "bemerkung": "intent:helferschichten-planen"
+    },
+    "mitglieder": {
+      "mitgliedsnummer": "tool:mitgliedsnummer-vergeben",
+      "status": "tool:austritte-verbuchen"
+    }
+  },
+  "dashboard": {
+    "focus": [
+      "Offene und gemahnte Beiträge mit Fälligkeit",
+      "Anstehende Veranstaltungen mit Anmeldungen und Plätzen",
+      "Helferschichten mit noch fehlenden Helfern",
+      "Anmeldungen auf der Warteliste"
+    ],
+    "hints": [
+      "Mitglieder sehen nur eigene Beiträge und Anmeldungen",
+      "Abteilungsleiter sehen die Mitglieder ihrer Abteilung"
+    ],
+    "views": [],
+    "writes": [],
+    "wishes": []
+  }
+}
